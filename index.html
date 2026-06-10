@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Fable Tennis</title>
+
+<!-- ============================================================
+     X / TWITTER PLAYER CARD
+     Replace YOUR-DOMAIN.com with wherever you host these files
+     (e.g. fabletennis.vercel.app or yourname.github.io/fable).
+     The page acts as its own player â same URL in both places.
+     ============================================================ -->
+<meta name="twitter:card" content="player">
+<meta name="twitter:title" content="Fable Tennis">
+<meta name="twitter:description" content="A black-and-white timing game. Perfect contact = 100 points. 100 lives. How high can you score?">
+<meta name="twitter:player" content="https://YOUR-DOMAIN.com/fable-tennis.html">
+<meta name="twitter:player:width" content="480">
+<meta name="twitter:player:height" content="480">
+<meta name="twitter:image" content="https://YOUR-DOMAIN.com/fable-tennis-card.png">
+
+<!-- Open Graph fallback (other platforms + X fallback) -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fable Tennis">
+<meta property="og:description" content="A black-and-white timing game. Perfect contact = 100 points. 100 lives.">
+<meta property="og:url" content="https://YOUR-DOMAIN.com/fable-tennis.html">
+<meta property="og:image" content="https://YOUR-DOMAIN.com/fable-tennis-card.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #ffffff;
+    --paper: #000000;
+    --dim: rgba(255,255,255,0.38);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; touch-action: manipulation; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Space Mono', monospace;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.06s linear;
+  }
+  body.inverted {
+    --ink: #000000;
+    --paper: #ffffff;
+    --dim: rgba(0,0,0,0.45);
+    background: var(--paper);
+  }
+
+  #stage {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  /* ---------- header / scoreboard ---------- */
+  header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 20px 28px 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .title {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(18px, 3vw, 28px);
+    letter-spacing: 0.04em;
+    line-height: 0.95;
+    color: var(--ink);
+    text-transform: uppercase;
+  }
+  .title small {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.28em;
+    color: var(--dim);
+    margin-top: 6px;
+  }
+  #livesBox { margin-top: 14px; }
+  #livesBox .label {
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    color: var(--dim);
+  }
+  #lives {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(22px, 4vw, 34px);
+    line-height: 1.1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  #lives.hurt { animation: hurt 0.35s ease-out; }
+  @keyframes hurt {
+    0% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+  .scoreboard { text-align: right; }
+  .scoreboard .label {
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    color: var(--dim);
+  }
+  #total {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .substats {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.08em;
+  }
+
+  /* ---------- court ---------- */
+  #court {
+    position: relative;
+    flex: 1;
+    width: min(460px, 94vw);
+    margin-bottom: 10px;
+  }
+
+  /* ball */
+  #ball {
+    position: absolute;
+    left: 50%;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1px solid rgba(0,0,0,0.5);
+    transform: translate(-50%, -50%);
+    will-change: top, transform;
+    z-index: 3;
+  }
+  #ball::after {
+    content: "";
+    position: absolute;
+    left: 4px; top: 3px;
+    width: 9px; height: 6px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.10);
+    filter: blur(0.5px);
+  }
+  #ball.squash { animation: squash 0.18s ease-out; }
+  @keyframes squash {
+    0%   { transform: translate(-50%, -50%) scale(1.25, 0.6); }
+    60%  { transform: translate(-50%, -50%) scale(0.92, 1.12); }
+    100% { transform: translate(-50%, -50%) scale(1, 1); }
+  }
+
+  /* paddle */
+  #paddle {
+    position: absolute;
+    left: 50%;
+    width: 132px;
+    height: 168px;
+    transform: translateX(-50%);
+    transition: transform 0.10s cubic-bezier(.2,.9,.3,1.5);
+    pointer-events: none;
+    z-index: 2;
+    filter: drop-shadow(0 0 1px rgba(255,255,255,0.25));
+  }
+  body.inverted #paddle { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3)); }
+  #paddle.swing { transform: translateX(-50%) translateY(-30px) rotate(-4deg); }
+  #paddle svg { width: 100%; height: 100%; display: block; }
+
+  /* feedback stamp */
+  #feedback {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.8);
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(22px, 5vw, 40px);
+    letter-spacing: 0.03em;
+    color: var(--ink);
+    opacity: 0;
+    white-space: nowrap;
+    pointer-events: none;
+    text-transform: uppercase;
+    z-index: 4;
+  }
+  #feedback.pop {
+    animation: pop 0.7s cubic-bezier(.16,1,.3,1) forwards;
+  }
+  @keyframes pop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+    12%  { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+    30%  { transform: translate(-50%, -50%) scale(1); }
+    75%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -64%) scale(1); }
+  }
+
+  footer {
+    padding: 0 0 20px;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: var(--dim);
+    text-transform: uppercase;
+    z-index: 5;
+    pointer-events: none;
+  }
+  footer b { color: var(--ink); font-weight: 700; }
+
+  /* overlays (intro + game over) */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: var(--paper);
+    z-index: 10;
+    text-align: center;
+    padding: 24px;
+    transition: opacity 0.25s ease;
+  }
+  .overlay.gone { opacity: 0; pointer-events: none; }
+  .overlay h1 {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(44px, 10vw, 96px);
+    line-height: 0.92;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+  }
+  .overlay p {
+    max-width: 440px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--dim);
+  }
+  .overlay .bigstat {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(40px, 9vw, 80px);
+    line-height: 1;
+  }
+  .overlay .go {
+    margin-top: 10px;
+    border: 2px solid var(--ink);
+    padding: 12px 34px;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .overlay .go:hover, .overlay .go:focus-visible {
+    background: var(--ink);
+    color: var(--paper);
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #paddle { transition: none; }
+    #feedback.pop { animation-duration: 0.4s; }
+    #ball.squash { animation: none; }
+  }
+
+  /* ---------- compact mode: X player iframe (~480px tall) ---------- */
+  @media (max-height: 560px) {
+    header { padding: 12px 16px 0; }
+    .title { font-size: 16px; line-height: 0.95; }
+    .title small { display: none; }
+    #livesBox { margin-top: 6px; }
+    #lives { font-size: 18px; }
+    #livesBox .label, .scoreboard .label { font-size: 8px; letter-spacing: 0.2em; }
+    #total { font-size: 26px; }
+    .substats { font-size: 9px; margin-top: 3px; }
+    #court { width: min(360px, 94vw); margin-bottom: 4px; }
+    #paddle { width: 92px; height: 117px; }
+    #paddle.swing { transform: translateX(-50%) translateY(-20px) rotate(-4deg); }
+    #ball { width: 20px; height: 20px; }
+    #feedback { font-size: 18px; }
+    footer { padding-bottom: 10px; font-size: 9px; letter-spacing: 0.16em; }
+    .overlay { gap: 12px; }
+    .overlay h1 { font-size: clamp(30px, 9vw, 48px); }
+    .overlay p { font-size: 11px; line-height: 1.55; max-width: 380px; }
+    .overlay .go { padding: 9px 24px; font-size: 11px; }
+    .overlay .bigstat { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div>
+      <div class="title">Fable<br>Tennis<small>Timing trial</small></div>
+      <div id="livesBox">
+        <div class="label">Lives</div>
+        <div id="lives">100</div>
+      </div>
+    </div>
+    <div class="scoreboard">
+      <div class="label">Total</div>
+      <div id="total">0</div>
+      <div class="substats" id="substats">hits 0 Â· best â Â· avg â</div>
+    </div>
+  </header>
+
+  <div id="court">
+    <!-- the paddle: blade face-up; its top edge is the sweet spot -->
+    <div id="paddle">
+      <svg viewBox="0 0 132 168" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="rubber" cx="42%" cy="36%" r="75%">
+            <stop offset="0%"  stop-color="#fafafa"/>
+            <stop offset="55%" stop-color="#e2e2e2"/>
+            <stop offset="100%" stop-color="#bdbdbd"/>
+          </radialGradient>
+          <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%"   stop-color="#9a9a9a"/>
+            <stop offset="35%"  stop-color="#c4c4c4"/>
+            <stop offset="65%"  stop-color="#a8a8a8"/>
+            <stop offset="100%" stop-color="#8b8b8b"/>
+          </linearGradient>
+          <pattern id="pimples" width="7" height="7" patternUnits="userSpaceOnUse">
+            <circle cx="3.5" cy="3.5" r="1.1" fill="rgba(0,0,0,0.10)"/>
+          </pattern>
+        </defs>
+
+        <!-- handle (behind blade) -->
+        <g>
+          <path d="M55 92
+                   C54 110, 52 128, 50 144
+                   C49 154, 53 162, 66 162
+                   C79 162, 83 154, 82 144
+                   C80 128, 78 110, 77 92 Z"
+                fill="url(#wood)" stroke="#2b2b2b" stroke-width="2"/>
+          <path d="M61 96 C60 118, 59 138, 58 154" stroke="rgba(0,0,0,0.22)" stroke-width="1" fill="none"/>
+          <path d="M66 96 C66 118, 66 138, 66 156" stroke="rgba(0,0,0,0.16)" stroke-width="1" fill="none"/>
+          <path d="M71 96 C72 118, 73 138, 74 154" stroke="rgba(0,0,0,0.22)" stroke-width="1" fill="none"/>
+          <path d="M51 142 C57 146, 75 146, 81 142" stroke="#2b2b2b" stroke-width="2" fill="none"/>
+        </g>
+
+        <!-- blade sandwich edge -->
+        <ellipse cx="66" cy="52" rx="50" ry="50" fill="#6f6f6f" stroke="#2b2b2b" stroke-width="2"/>
+        <ellipse cx="66" cy="50" rx="50" ry="49" fill="#f5f5f5"/>
+
+        <!-- rubber face -->
+        <ellipse cx="66" cy="49" rx="45" ry="44" fill="url(#rubber)" stroke="#2b2b2b" stroke-width="1.5"/>
+        <ellipse cx="66" cy="49" rx="45" ry="44" fill="url(#pimples)"/>
+        <path d="M34 36 C40 20, 60 12, 78 16 C62 16, 44 24, 38 40 Z" fill="rgba(255,255,255,0.7)"/>
+
+        <!-- wing screws -->
+        <circle cx="56" cy="92" r="2.4" fill="#2b2b2b"/>
+        <circle cx="76" cy="92" r="2.4" fill="#2b2b2b"/>
+      </svg>
+    </div>
+
+    <div id="ball"></div>
+    <div id="feedback"></div>
+  </div>
+
+  <footer>Tap or press <b>space</b> to swing</footer>
+
+  <div class="overlay" id="intro">
+    <h1>Fable<br>Tennis</h1>
+    <p>The ball drops toward your paddle. Swing as it reaches the rubber â dead-on contact is a perfect 100 and speeds the rally up. Weak contact slows it down. Let the ball hit the floor and you lose a life. You have 100.</p>
+    <button class="go" id="startBtn">Serve</button>
+  </div>
+
+  <div class="overlay gone" id="gameover">
+    <h1>Rally<br>Over</h1>
+    <p class="label" style="letter-spacing:0.28em; font-size:10px;">FINAL SCORE</p>
+    <div class="bigstat" id="finalScore">0</div>
+    <p id="finalStats"></p>
+    <button class="go" id="retryBtn">Play again</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const stage = document.getElementById('stage');
+  const court = document.getElementById('court');
+  const ball = document.getElementById('ball');
+  const paddle = document.getElementById('paddle');
+  const feedback = document.getElementById('feedback');
+  const totalEl = document.getElementById('total');
+  const substatsEl = document.getElementById('substats');
+  const livesEl = document.getElementById('lives');
+  const intro = document.getElementById('intro');
+  const gameover = document.getElementById('gameover');
+  const startBtn = document.getElementById('startBtn');
+  const retryBtn = document.getElementById('retryBtn');
+  const finalScore = document.getElementById('finalScore');
+  const finalStats = document.getElementById('finalStats');
+
+  const START_LIVES = 100;
+
+  // --- state ---
+  let total = 0, hits = 0, best = 0, sumScores = 0, lives = START_LIVES;
+  let running = false;
+  let ballY = 0;
+  let vy = 0;             // px/sec, + is down
+  let g = 1500;           // gravity â the rally's speed dial
+  const G_MIN = 900;
+  const G_MAX = 3600;
+  const COOLDOWN = 300;
+  let lastSwing = -Infinity;
+  let lastTime = null;
+
+  // geometry
+  let H = 0, topPad = 0, floorY = 0, hitY = 0, scoreRadius = 0;
+
+  function layout() {
+    H = court.clientHeight;
+    topPad = 24;
+    hitY = Math.round(H * 0.72);          // top edge of the rubber
+    floorY = H - 14;
+    paddle.style.top = (hitY - 2) + 'px';
+    scoreRadius = Math.max(110, (hitY - topPad) * 0.42);
+    ballY = Math.min(Math.max(ballY, topPad), floorY);
+  }
+
+  function renderBall() { ball.style.top = ballY + 'px'; }
+
+  function renderStats() {
+    totalEl.textContent = total.toLocaleString();
+    livesEl.textContent = lives;
+    const avg = hits ? Math.round(sumScores / hits) : null;
+    substatsEl.textContent =
+      'hits ' + hits +
+      ' Â· best ' + (hits ? best : 'â') +
+      ' Â· avg ' + (avg === null ? 'â' : avg);
+  }
+
+  function loop(t) {
+    if (!running) return;
+    if (lastTime === null) lastTime = t;
+    let dt = (t - lastTime) / 1000;
+    lastTime = t;
+    if (dt > 0.05) dt = 0.05;
+
+    vy += g * dt;
+    ballY += vy * dt;
+
+    // ceiling cushion
+    if (ballY <= topPad) {
+      ballY = topPad;
+      vy = Math.abs(vy) * 0.25;
+    }
+    // floor = miss: lose a life, ball is served back up
+    if (ballY >= floorY) {
+      ballY = floorY;
+      loseLife();
+      if (!running) return;
+      vy = -launchFor(75);
+      squashBall();
+    }
+
+    renderBall();
+    requestAnimationFrame(loop);
+  }
+
+  // velocity needed to rise from hitY to an apex fraction of the court
+  function launchFor(score) {
+    const range = hitY - topPad;
+    const frac = 0.18 + 0.82 * (score / 100);
+    return Math.sqrt(2 * g * frac * range);
+  }
+
+  function squashBall() {
+    ball.classList.remove('squash');
+    void ball.offsetWidth;
+    ball.classList.add('squash');
+  }
+
+  function verdict(score) {
+    if (score === 100) return 'Perfect Â· 100';
+    if (score >= 90) return 'Crisp Â· +' + score;
+    if (score >= 70) return 'Solid Â· +' + score;
+    if (score >= 40) return 'Edge Â· +' + score;
+    return 'Shank Â· +' + score;
+  }
+
+  function flashInvert() {
+    document.body.classList.add('inverted');
+    setTimeout(() => document.body.classList.remove('inverted'), 130);
+  }
+
+  function showFeedback(text) {
+    feedback.textContent = text;
+    feedback.style.top = (hitY - 64) + 'px';
+    feedback.classList.remove('pop');
+    void feedback.offsetWidth;
+    feedback.classList.add('pop');
+  }
+
+  function loseLife() {
+    lives -= 1;
+    renderStats();
+    showFeedback('Miss Â· \u22121 life');
+    livesEl.classList.remove('hurt');
+    void livesEl.offsetWidth;
+    livesEl.classList.add('hurt');
+    if (lives <= 0) endGame();
+  }
+
+  function endGame() {
+    running = false;
+    finalScore.textContent = total.toLocaleString();
+    const avg = hits ? Math.round(sumScores / hits) : 0;
+    finalStats.textContent = hits + ' returns Â· best ' + best + ' Â· average ' + avg;
+    gameover.classList.remove('gone');
+  }
+
+  function swing() {
+    if (!running) return;
+    const now = performance.now();
+    if (now - lastSwing < COOLDOWN) return;
+    lastSwing = now;
+
+    paddle.classList.add('swing');
+    setTimeout(() => paddle.classList.remove('swing'), 120);
+
+    // contact only counts while the ball is falling toward the paddle
+    const falling = vy > 0;
+    const dist = Math.abs(ballY - hitY);
+    if (!(falling && dist <= scoreRadius)) return; // air swing â no contact, no penalty yet
+
+    let score = Math.max(1, Math.round(100 * (1 - dist / scoreRadius)));
+    if (dist <= 7) score = 100;
+
+    hits += 1;
+    total += score;
+    sumScores += score;
+    if (score > best) best = score;
+    renderStats();
+    showFeedback(verdict(score));
+
+    // THE BOUNCE â launch height scales with contact quality
+    ballY = Math.min(ballY, hitY);
+    vy = -launchFor(score);
+    squashBall();
+
+    // speed reacts to contact quality:
+    // perfect â the rally quickens; poor contact â it eases off
+    if (score === 100) {
+      g = Math.min(G_MAX, g * 1.09);
+      flashInvert();
+    } else if (score >= 70) {
+      g = Math.min(G_MAX, g * 1.02);   // clean hits still nudge it along
+    } else {
+      g = Math.max(G_MIN, g * 0.93);   // sloppy contact takes the pace off
+    }
+  }
+
+  function reset() {
+    total = 0; hits = 0; best = 0; sumScores = 0;
+    lives = START_LIVES;
+    g = 1500;
+    renderStats();
+  }
+
+  function start() {
+    intro.classList.add('gone');
+    gameover.classList.add('gone');
+    reset();
+    layout();
+    ballY = topPad;
+    vy = 0;
+    running = true;
+    lastTime = null;
+    requestAnimationFrame(loop);
+  }
+
+  // --- input ---
+  startBtn.addEventListener('click', (e) => { e.stopPropagation(); start(); });
+  retryBtn.addEventListener('click', (e) => { e.stopPropagation(); start(); });
+  stage.addEventListener('pointerdown', () => {
+    if (intro.classList.contains('gone') && gameover.classList.contains('gone')) swing();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      if (!intro.classList.contains('gone') || !gameover.classList.contains('gone')) start();
+      else swing();
+    }
+  });
+  window.addEventListener('resize', layout);
+
+  layout();
+  renderBall();
+  renderStats();
+})();
+</script>
+</body>
+</html>
